@@ -1,0 +1,63 @@
+graph TB
+    subgraph OnPrem["On-Premises Network (192.168.0.0/16)"]
+        Router[On-Prem Router<br/>Customer Gateway<br/>Public IP: 203.0.113.10<br/>BGP ASN: 65000]
+    end
+
+    subgraph VPN["AWS Site-to-Site VPN"]
+        Tunnel1[VPN Tunnel 1<br/>IPsec + BGP<br/>Primary Path]
+        Tunnel2[VPN Tunnel 2<br/>IPsec + BGP<br/>Redundant Path]
+    end
+
+    subgraph AWS["AWS Cloud (us-east-1)"]
+        VGW[Virtual Private Gateway<br/>BGP ASN: 64512<br/>VPN Termination]
+        
+        subgraph VPC["VPC (10.0.0.0/16)"]
+            IGW[Internet Gateway]
+            
+            subgraph AZ1["Availability Zone 1"]
+                PubSub1[Public Subnet<br/>10.0.1.0/24]
+                PrivSub1[Private Subnet<br/>10.0.10.0/24]
+            end
+            
+            subgraph AZ2["Availability Zone 2"]
+                PubSub2[Public Subnet<br/>10.0.2.0/24]
+                PrivSub2[Private Subnet<br/>10.0.20.0/24]
+            end
+            
+            NAT[NAT Gateway<br/>in Public Subnet]
+            
+            PubRT[Public Route Table<br/>0.0.0.0/0 → IGW]
+            PrivRT[Private Route Table<br/>0.0.0.0/0 → NAT<br/>192.168.0.0/16 → VGW<br/>BGP Route Propagation]
+        end
+    end
+
+    Internet((Internet))
+
+    Router -->|Tunnel 1<br/>Encrypted| Tunnel1
+    Router -->|Tunnel 2<br/>Encrypted| Tunnel2
+    Tunnel1 -->|BGP Peering| VGW
+    Tunnel2 -->|BGP Peering| VGW
+    VGW -->|Attached| VPC
+    IGW -->|Public Internet| Internet
+    NAT -->|Outbound Only| Internet
+    
+    PubSub1 --> PubRT
+    PubSub2 --> PubRT
+    PrivSub1 --> PrivRT
+    PrivSub2 --> PrivRT
+    PubRT --> IGW
+    PrivRT --> NAT
+    PrivRT -.Route Propagation.-> VGW
+    
+    NAT --> PubSub1
+
+    classDef onpremClass fill:#ff9999,stroke:#cc0000,stroke-width:2px
+    classDef vpnClass fill:#99ccff,stroke:#0066cc,stroke-width:2px
+    classDef awsClass fill:#99ff99,stroke:#00cc00,stroke-width:2px
+    classDef subnetClass fill:#ffffcc,stroke:#cccc00,stroke-width:1px
+    
+    class Router onpremClass
+    class Tunnel1,Tunnel2,VGW vpnClass
+    class VPC,IGW,NAT awsClass
+    class PubSub1,PubSub2,PrivSub1,PrivSub2 subnetClass
+
