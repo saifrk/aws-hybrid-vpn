@@ -21,12 +21,44 @@ AWS automatically creates two VPN tunnels to different endpoints. BGP manages ro
 - **Convergence Time**: 60-120 seconds
 - **Route Propagation**: Enabled on private route table
 
+## Important: On-Premises Simulation
+
+⚠️ **This project provisions the AWS side of the VPN connection only.** The on-premises side is **simulated** using placeholder values.
+
+### What Gets Created (Real)
+- AWS VPC, subnets, gateways
+- Virtual Private Gateway (VPN endpoint on AWS side)
+- Customer Gateway (AWS metadata representing your on-prem router)
+- VPN Connection with tunnel configuration
+
+### What Is NOT Created (Simulated)
+- **No actual on-premises router is configured**
+- The `onprem_public_ip` is just a placeholder (default: 203.0.113.10)
+- VPN tunnels will remain "DOWN" without real router configuration
+- BGP sessions won't establish without physical hardware
+
+### To Make This Work in Production
+
+You would need:
+1. **Physical/Virtual Router** at your on-premises location (Cisco, pfSense, etc.)
+2. **Static Public IP** for that router
+3. **Configure IPsec** tunnels on the router using AWS outputs
+4. **Configure BGP** with ASN 65000 to peer with AWS
+5. **Firewall Rules** allowing UDP 500 and 4500
+
+### For Testing Without On-Prem Hardware
+
+You can simulate a complete setup by:
+- Deploying a second VPC in another region as "on-prem"
+- Launching a virtual router (Cisco CSR, pfSense) in that VPC
+- Configuring that router with the VPN settings
+
 ## Prerequisites
 
 - AWS Account with appropriate permissions
 - AWS CLI configured
 - Terraform >= 1.0
-- On-premises router public IP address
+- (Optional) On-premises router if doing real integration
 
 ## Deployment
 
@@ -65,19 +97,45 @@ terraform output tunnel2_preshared_key
 2. Apply configuration to your on-premises router
 3. Verify both tunnels are UP and BGP sessions established
 
-## Outputs
+## What You'll See After Deployment
 
-The deployment provides:
+### Terraform Outputs
+
+The deployment provides all the configuration you'd need for a real router:
 - VPC and subnet IDs
-- VPN connection details
-- Tunnel endpoints (outside IPs)
-- Tunnel inside IPs for BGP peering
-- Pre-shared keys (marked sensitive)
-- BGP ASN values
+- VPN connection ID and status
+- **Tunnel 1 & 2 endpoints** (AWS public IPs to connect to)
+- **Tunnel inside IPs** (BGP peer addresses)
+- **Pre-shared keys** (IPsec authentication - marked sensitive)
+- BGP ASN values (AWS: 64512, On-prem: 65000)
+
+### Tunnel Status
+
+**Without On-Prem Router Configuration:**
+```bash
+aws ec2 describe-vpn-connections --vpn-connection-ids <your-vpn-id>
+```
+Both tunnels will show: **Status: DOWN** ❌
+
+This is **expected** because there's no actual router configured to terminate the tunnels.
+
+**With Real On-Prem Router:**
+After configuring a physical router with the provided settings, tunnels would show: **Status: UP** ✅
 
 ## Network Diagram
 
 See `docs/diagram.mmd` for detailed network topology diagram.
+
+## What This Project Is Good For
+
+✅ **Learning AWS VPN Architecture** - Understand how Site-to-Site VPN works
+✅ **Infrastructure Template** - Use as starting point for real deployments
+✅ **AWS Side Setup** - Get the AWS infrastructure ready before buying router hardware
+✅ **Testing AWS Resources** - Verify VPC, routing, and VPN resource creation
+✅ **Cost Estimation** - See actual AWS costs before committing to hardware
+
+❌ **Not a Complete Solution** - Requires real on-prem router for actual connectivity
+❌ **Not for Production Use As-Is** - Needs router configuration and testing
 
 ## Cleanup
 
